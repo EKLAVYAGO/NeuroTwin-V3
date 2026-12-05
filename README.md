@@ -7,6 +7,50 @@
 
 ---
 
+## Chosen Vertical
+
+**Open Innovation** — AI-powered Talent Verification & Evidence-Cited Technical Interview Assistant, purpose-built around two domain personas:
+1. **Candidate / Student:** Completes a verified digital twin profile and tracks real-time hiring pipeline progress.
+2. **Recruiter:** Evaluates verified candidate twins, compares candidates against job descriptions, inspects skill graphs, and conducts evidence-backed interviews.
+
+---
+
+## Approach & Logic
+
+- **Evidence-Grounded AI over Generic Chat:** Rather than answering from general LLM knowledge, candidate inputs (client-parsed PDF resume, live GitHub repository data, and recorded voice transcripts) are assembled into a unified candidate knowledge base. Every Twin Chat response (`/api/twin/chat`) cites the exact source (`Resume`, `GitHub`, or `Live Interview`) and verbatim quote, while `/api/twin/analyze` cross-checks consistency across sources.
+- **Context-Driven Dynamic Decision Making:** `/api/twin/generate-questions` dynamically parses candidate resume skills to generate targeted interview prompts; `/api/twin/rank` scores pools against specific Job Descriptions; and **Bias Shield** lets recruiters inspect skill and behavioral evidence with identifying metadata masked.
+- **Dual-LLM Failover & Queueing (`lib/aiClient.ts`):** All AI endpoints pass through a process-wide FIFO rate-limiting queue (`ApiQueue`) with `15s` timeouts and automatic provider failover from **Groq** (`llama-3.3-70b-versatile`) to the **Google Gemini** fallback chain (`gemini-2.5-flash-lite` → `gemini-3.1-flash-lite-preview` → `gemini-flash-lite-latest` → `gemini-3-flash-preview`), plus deterministic domain fallbacks if external providers are unreachable.
+- **Zero-Trust Server-Side RBAC:** Authoritative user roles (`candidate` or `recruiter`) live exclusively in `public.profiles` in Supabase PostgreSQL. Client-supplied query parameters or metadata cannot escalate privileges; direct SQL role updates are blocked by database triggers (`prevent_direct_role_mutation`), initial role assignment runs once through `claim_initial_role()`, and every `/api/twin/*` route validates role permissions via `requireApiRole()`.
+
+---
+
+## How the Solution Works
+
+1. **Google OAuth & Role Assignment:**
+   - Users sign in via Google OAuth at `/login` (`@supabase/ssr` PKCE flow → `/auth/callback`).
+   - First-time users claim their role once at `/onboarding/role` (`POST /api/auth/role` → `claim_initial_role()` RPC).
+   - Next.js 16 `proxy.ts` enforces portal boundaries before rendering protected routes.
+2. **Candidate Verification Workflow (`/candidate/dashboard` → `/candidate/setup`):**
+   - **Step 1 — Resume Extraction:** Extracts text locally in the browser using `pdfjs-dist` and calls `/api/twin/generate-questions` for 4 tailored prompts.
+   - **Step 2 — GitHub Footprint:** Syncs public repositories and language metrics via `/api/twin/github`.
+   - **Step 3 — Presence Check:** Initializes webcam feed (`WebcamVerification`) and tracks tab/window proctoring events.
+   - **Step 4 — Voice Interview:** Captures spoken answers with the Web Speech API + `MediaRecorder`, saves the linked record to `public.candidates` (`user_id = auth.uid()`, `pipeline_status = 'Applied'`), and displays live 4-stage pipeline tracking on `/candidate/dashboard`.
+3. **Recruiter Intelligence Workflow (`/recruiter/dashboard` → `/recruiter/interview/[id]`):**
+   - **Talent Pool & ATS:** Inspects verified candidates, filters by stage, runs batch JD matching (`/api/twin/rank`), compares two candidates side-by-side, or synthesizes a Ghost Twin from public profile URLs (`/api/twin/ghost`).
+   - **Interview Workbench & Analytics:** Conducts split-pane voice/text Twin interviews (`/api/twin/chat`, optional ElevenLabs audio via `/api/twin/tts`), runs 8-axis psychometric + trust analysis (`/api/twin/analyze`), explores the 3D force-directed skill graph (`/recruiter/dashboard/graph`), generates hiring handoffs/emails (`/api/twin/toolkit`), and shares QR-linked dossiers (`/t/[id]`).
+
+---
+
+## Assumptions Made
+
+- **Browser Support for Live Voice Capture:** Live speech-to-text transcription relies on the browser Web Speech API (`webkitSpeechRecognition` / `SpeechRecognition`), which works natively in Chromium-based browsers (Chrome/Edge); non-Chromium browsers support all portals and text chat workflows without live voice transcription.
+- **Public OAuth Consent & Deployment Protection:** To allow external evaluators/judges to sign in with arbitrary `@gmail.com` accounts on production, the Google Cloud OAuth consent screen must be published to Production (with production domain origins registered) and Vercel Deployment Protection disabled on shared URLs.
+- **Public GitHub Profiles:** GitHub sync (`/api/twin/github`) and Ghost Twin profile synthesis (`/api/twin/ghost`) assume the submitted handle/URL resolves to publicly accessible profile data (optional `GITHUB_TOKEN` increases API rate limits).
+- **One Account per Role:** Because role assignment is immutable once claimed (`claim_initial_role()`), testing both Candidate and Recruiter journeys requires two separate Google accounts (or Incognito + primary session).
+- **Graceful Degradation:** Client-side `localStorage` fallback caching (`lib/db.ts`) and deterministic fallback generators (`lib/aiClient.ts`, `generate-questions`, `analyze`) keep workflows functional if external LLM API quotas are exhausted during evaluation.
+
+---
+
 ## Overview
 
 NeuroTwin separates verification intake from hiring intelligence across two authenticated portals secured by **Google OAuth (`@supabase/ssr`)**, **Next.js 16 `proxy.ts` edge gating**, and **Supabase PostgreSQL RLS**:
