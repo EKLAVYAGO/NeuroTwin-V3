@@ -180,10 +180,20 @@ export default function HomePage() {
       <footer className="border-t border-[#27272A] px-6 py-3 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono text-[#71717A]">
         <span>NeuroTwin Verification Platform</span>
         <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href="/privacy"
+            className="hover:text-[#FAFAFA] transition-colors"
+          >
+            Privacy Policy
+          </Link>
+          <Link
+            href="/terms"
+            className="hover:text-[#FAFAFA] transition-colors"
+          >
+            Terms of Service
+          </Link>
           <span>Dual-AI Failover (Groq + Gemini)</span>
           <span>Supabase PostgreSQL</span>
-          <span>Web Speech API</span>
-          <span>pdfjs-dist</span>
         </div>
       </footer>
     </div>
