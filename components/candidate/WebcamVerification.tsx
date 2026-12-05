@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect } from 'react';
-import { Camera, CameraOff, ShieldCheck } from 'lucide-react';
+import { Camera, CameraOff } from 'lucide-react';
 import { useWebcam } from '@/hooks/useWebcam';
-import { GlowCard } from '@/components/ui/GlowCard';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 
 interface WebcamVerificationProps {
   onReady?: () => void;
@@ -30,99 +30,64 @@ export function WebcamVerification({
   }, [autoStart, startWebcam, stopWebcam]);
 
   return (
-    <GlowCard glowColor="cyan" className="overflow-hidden">
+    <div className="rounded-lg border border-[#27272A] bg-[#111113] overflow-hidden">
       <div
-        className={`relative ${compact ? 'aspect-[4/3]' : 'aspect-video'} bg-nt-bg`}
+        className={`relative ${compact ? 'aspect-[16/7]' : 'aspect-video'} bg-[#09090B]`}
       >
-        {/* Live video */}
         <video
           ref={videoRef}
           autoPlay
           muted
           playsInline
-          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-200 ${
             isActive ? 'opacity-100' : 'opacity-0'
           }`}
           style={{ transform: 'scaleX(-1)' }}
         />
 
-        {/* Inactive placeholder */}
         {!isActive && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-nt-bg">
-            <div className="w-12 h-12 rounded-xl bg-gray-800/60 border border-gray-700/50 flex items-center justify-center">
-              <CameraOff size={20} className="text-gray-600" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#09090B]">
+            <div className="w-9 h-9 rounded-md bg-[#18181B] border border-[#27272A] flex items-center justify-center text-[#71717A]">
+              <CameraOff size={16} strokeWidth={1.5} />
             </div>
-            <p className="text-gray-600 text-sm font-mono">Camera inactive</p>
+            <p className="text-xs font-mono text-[#71717A]">Camera inactive</p>
           </div>
         )}
 
-        {/* Scan line overlay when active */}
         {isActive && (
-          <>
-            <div className="absolute inset-0 pointer-events-none">
-              {/* Corner brackets */}
-              {[
-                'top-2 left-2',
-                'top-2 right-2',
-                'bottom-2 left-2',
-                'bottom-2 right-2',
-              ].map((pos, i) => (
-                <div key={i} className={`absolute ${pos} w-6 h-6`}>
-                  <svg viewBox="0 0 24 24" fill="none">
-                    <path
-                      d={
-                        i === 0
-                          ? 'M0 12 L0 0 L12 0'
-                          : i === 1
-                            ? 'M24 12 L24 0 L12 0'
-                            : i === 2
-                              ? 'M0 12 L0 24 L12 24'
-                              : 'M24 12 L24 24 L12 24'
-                      }
-                      stroke="#00f5d4"
-                      strokeWidth="1.5"
-                    />
-                  </svg>
-                </div>
-              ))}
-            </div>
-            {/* Verified badge */}
-            <div className="absolute bottom-3 left-3 flex items-center gap-1.5 bg-black/60 backdrop-blur-sm rounded-full px-2.5 py-1 border border-nt-cyan/30">
-              <ShieldCheck size={12} className="text-nt-cyan" />
-              <span className="text-nt-cyan text-xs font-mono">
-                LIVE VERIFIED
-              </span>
-            </div>
-          </>
+          <div className="absolute bottom-3 left-3">
+            <StatusBadge status="verified" label="Live Verified" />
+          </div>
         )}
 
-        {/* Error overlay */}
         {error && (
-          <div className="absolute inset-0 flex items-center justify-center bg-red-900/20 backdrop-blur-sm">
-            <div className="text-center p-4">
-              <p className="text-red-400 text-sm">{error}</p>
-            </div>
+          <div className="absolute inset-0 flex items-center justify-center bg-[#09090B]/90 p-4">
+            <p className="text-xs text-rose-400 text-center">{error}</p>
           </div>
         )}
       </div>
 
-      {/* Camera control */}
-      <div className="p-3 border-t border-nt-border flex items-center justify-between">
-        <span className="text-xs font-mono text-gray-600">
-          {isActive ? 'IDENTITY VERIFICATION ACTIVE' : 'CAMERA REQUIRED'}
+      <div className="px-3.5 py-2.5 border-t border-[#27272A] bg-[#18181B] flex items-center justify-between">
+        <span className="text-[11px] font-mono uppercase tracking-wider text-[#71717A]">
+          {isActive ? 'Presence Verified' : 'Camera Required'}
         </span>
         <button
+          type="button"
           onClick={isActive ? stopWebcam : startWebcam}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium border transition-colors duration-150 ${
             isActive
-              ? 'bg-red-900/30 text-red-400 border border-red-700/30 hover:bg-red-900/50'
-              : 'bg-nt-cyan/10 text-nt-cyan border border-nt-cyan/30 hover:bg-nt-cyan/20'
+              ? 'bg-rose-500/10 text-rose-400 border-rose-500/25 hover:bg-rose-500/20'
+              : 'bg-[#F4F4F5] text-[#09090B] border-transparent hover:bg-[#E4E4E7]'
           }`}
         >
-          {isActive ? <CameraOff size={12} /> : <Camera size={12} />}
-          {isActive ? 'Stop' : 'Enable Camera'}
+          {isActive ? (
+            <CameraOff size={13} strokeWidth={1.5} />
+          ) : (
+            <Camera size={13} strokeWidth={1.5} />
+          )}
+          <span>{isActive ? 'Stop Camera' : 'Enable Camera'}</span>
         </button>
       </div>
-    </GlowCard>
+    </div>
   );
 }

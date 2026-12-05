@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireApiRole } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiRole(['recruiter']);
+  if (!auth.ok) return auth.response;
+
   try {
     const body = await req.json();
     const { text, voiceId } = body;

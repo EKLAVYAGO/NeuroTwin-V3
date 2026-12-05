@@ -8,87 +8,140 @@ interface GitHubSyncProps {
   onComplete: (data: string) => void;
 }
 
+function extractGitHubUsername(input: string): string {
+  const trimmed = input.trim().replace(/^@/, '');
+  if (!trimmed) return '';
+
+  // Support full URLs like https://github.com/username or github.com/username/repo
+  const match = trimmed.match(
+    /(?:https?:\/\/)?(?:www\.)?github\.com\/([^/?#\s]+)/i
+  );
+  if (match?.[1]) {
+    return match[1].trim();
+  }
+
+  return trimmed.split(/[/?#\s]/)[0] || '';
+}
+
 export function GitHubSync({ onComplete }: GitHubSyncProps) {
   const [username, setUsername] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
   const fetchGitHub = async () => {
-    if (!username.trim()) {
-      onComplete(''); // skip
+    const handle = extractGitHubUsername(username);
+    if (!handle) {
+      onComplete('');
       return;
     }
-    
+
     setIsLoading(true);
     setError('');
     try {
-      const res = await fetch(`https://api.github.com/users/${username.trim()}/repos?sort=updated&per_page=5`);
+      const res = await fetch(
+        `https://api.github.com/users/${encodeURIComponent(handle)}/repos?sort=updated&per_page=5`
+      );
       if (!res.ok) {
-        if (res.status === 404) throw new Error('User not found');
-        throw new Error('API Rate limit or error');
+        if (res.status === 404)
+          throw new Error(`GitHub user "${handle}" not found.`);
+        throw new Error('GitHub API rate limit or network error.');
       }
-      
+
       const repos = await res.json();
       if (!Array.isArray(repos) || repos.length === 0) {
-        throw new Error('No public repositories found');
+        throw new Error(`No public repositories found for "${handle}".`);
       }
-      
-      const formattedData = repos.map((r: any) => {
-        return `- **${r.name}** (${r.language || 'Unknown'}): ${r.description || 'No description'} [⭐️ ${r.stargazers_count}]`;
-      }).join('\n');
-      
-      onComplete(`GitHub Username: ${username.trim()}\n\nRecent Repositories:\n${formattedData}`);
+
+      const formattedData = repos
+        .map(
+          (r: any) =>
+            `- **${r.name}** (${r.language || 'Unknown'}): ${r.description || 'No description'} [${r.stargazers_count} stars]`
+        )
+        .join('\n');
+
+      onComplete(
+        `GitHub Username: ${handle}\n\nRecent Repositories:\n${formattedData}`
+      );
     } catch (err: any) {
-      setError(err.message || 'Failed to sync');
+      setError(err.message || 'Failed to sync GitHub repositories.');
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="space-y-4">
-      <GlowCard glowColor="purple" hover={false} className="p-6 flex flex-col items-center text-center">
-        <div className="w-12 h-12 rounded-2xl bg-nt-purple/10 border border-nt-purple/30 flex items-center justify-center mb-4 shadow-glow-purple">
-          <Github className="text-nt-purple" size={24} />
+    <GlowCard className="p-5 space-y-4">
+      <div className="flex items-start gap-3">
+        <div className="w-8 h-8 rounded-md bg-[#1F1F23] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] flex-shrink-0">
+          <Github size={16} strokeWidth={1.5} />
         </div>
-        <h3 className="text-lg font-display text-white mb-2">Sync Code History</h3>
-        <p className="text-sm text-gray-400 max-w-sm mb-6">
-          Connect your GitHub to inject real-time coding history and recent commits into your Digital Twin's brain.
-        </p>
+        <div>
+          <h2 className="text-sm font-medium text-[#FAFAFA]">
+            2. Sync GitHub Repositories
+          </h2>
+          <p className="text-xs text-[#A1A1AA] mt-0.5">
+            Attach your public repositories so recruiters can inspect verified
+            project history.
+          </p>
+        </div>
+      </div>
 
-        <div className="w-full max-w-sm relative mb-2">
+      <div className="space-y-2">
+        <label
+          htmlFor="github-username"
+          className="block text-[11px] font-mono uppercase tracking-wider text-[#71717A]"
+        >
+          GitHub Handle
+        </label>
+        <div className="relative">
+          <Search
+            size={14}
+            strokeWidth={1.5}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-[#71717A]"
+          />
           <input
+            id="github-username"
             type="text"
-            placeholder="GitHub Username"
+            placeholder="e.g. gaearon or https://github.com/gaearon"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && username.trim() && !isLoading) {
+                fetchGitHub();
+              }
+            }}
             disabled={isLoading}
-            className="w-full bg-nt-bg-2 border border-nt-border rounded-xl pl-10 pr-4 py-3 text-sm text-gray-300 placeholder:text-gray-600 focus:outline-none focus:border-nt-purple/50 transition-colors"
+            className="w-full rounded-md border border-[#27272A] bg-[#09090B] pl-9 pr-3 py-2 text-sm font-mono text-[#FAFAFA] placeholder:text-[#71717A] focus:outline-none focus:border-[#3F3F46] transition-colors duration-150"
           />
-          <Search className="absolute left-3.5 top-3.5 text-gray-500" size={16} />
         </div>
+        {error && <p className="text-xs text-rose-400">{error}</p>}
+      </div>
 
-        {error && <p className="text-red-400 text-xs mb-4">{error}</p>}
+      <div className="flex flex-col sm:flex-row gap-2 pt-1">
+        <button
+          type="button"
+          onClick={fetchGitHub}
+          disabled={isLoading || !username.trim()}
+          className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-[#F4F4F5] text-[#09090B] hover:bg-[#E4E4E7] disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150"
+        >
+          {isLoading ? (
+            <Loader2 size={15} strokeWidth={1.5} className="animate-spin" />
+          ) : (
+            <Github size={15} strokeWidth={1.5} />
+          )}
+          <span>{isLoading ? 'Syncing...' : 'Sync Repositories'}</span>
+        </button>
 
-        <div className="flex flex-col w-full max-w-sm gap-2 mt-4">
-          <button
-            onClick={fetchGitHub}
-            disabled={isLoading || !username.trim()}
-            className="w-full py-3 rounded-xl font-medium text-sm flex items-center justify-center gap-2 transition-all bg-nt-purple/10 border border-nt-purple text-nt-purple hover:bg-nt-purple/20 shadow-glow-purple disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Github size={16} />}
-            {isLoading ? 'Syncing...' : 'Sync Repositories'}
-          </button>
-          
-          <button
-            onClick={() => onComplete('')}
-            disabled={isLoading}
-            className="w-full py-2.5 rounded-xl text-xs text-gray-500 hover:text-gray-300 flex items-center justify-center gap-1 transition-colors"
-          >
-            Skip this step <ArrowRight size={12} />
-          </button>
-        </div>
-      </GlowCard>
-    </div>
+        <button
+          type="button"
+          onClick={() => onComplete('')}
+          disabled={isLoading}
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md text-sm font-medium border border-[#27272A] bg-[#1F1F23] text-[#A1A1AA] hover:text-[#FAFAFA] hover:bg-[#27272A] transition-colors duration-150"
+        >
+          <span>Skip Step</span>
+          <ArrowRight size={14} strokeWidth={1.5} />
+        </button>
+      </div>
+    </GlowCard>
   );
 }

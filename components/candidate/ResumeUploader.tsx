@@ -4,12 +4,11 @@ import { useState, useRef, useCallback } from 'react';
 import {
   Upload,
   FileText,
-  CheckCircle,
+  CheckCircle2,
   AlertCircle,
   Loader2,
 } from 'lucide-react';
 import { extractTextFromPDF } from '@/lib/pdfExtractor';
-import { GlowCard } from '@/components/ui/GlowCard';
 
 interface ResumeUploaderProps {
   onExtracted: (text: string, fileName: string) => void;
@@ -27,7 +26,7 @@ export function ResumeUploader({ onExtracted }: ResumeUploaderProps) {
 
   const processFile = useCallback(
     async (file: File) => {
-      if (!file.name.endsWith('.pdf')) {
+      if (!file.name.toLowerCase().endsWith('.pdf')) {
         setErrorMsg('Only PDF files are supported.');
         setState('error');
         return;
@@ -38,7 +37,7 @@ export function ResumeUploader({ onExtracted }: ResumeUploaderProps) {
         const text = await extractTextFromPDF(file);
         if (!text || text.length < 50) {
           throw new Error(
-            'Could not extract meaningful text. Ensure the PDF is not scanned/image-only.'
+            'Could not extract meaningful text. Ensure the PDF is not scanned or image-only.'
           );
         }
         const words = text.split(/\s+/).filter(Boolean).length;
@@ -66,114 +65,119 @@ export function ResumeUploader({ onExtracted }: ResumeUploaderProps) {
   );
 
   return (
-    <div className="space-y-4">
-      <GlowCard
-        glowColor="cyan"
-        className={`transition-all duration-200 cursor-pointer ${isDragOver ? 'border-nt-cyan/60 shadow-glow-cyan scale-[1.01]' : ''}`}
-        hover={state === 'idle'}
-      >
-        <div
-          className="p-8 flex flex-col items-center gap-4 text-center"
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragOver(true);
-          }}
-          onDragLeave={() => setIsDragOver(false)}
-          onDrop={handleDrop}
-          onClick={() => state === 'idle' && inputRef.current?.click()}
-        >
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".pdf"
-            className="hidden"
-            onChange={(e) =>
-              e.target.files?.[0] && processFile(e.target.files[0])
-            }
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label="Upload PDF resume"
+      onKeyDown={(e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && state === 'idle') {
+          e.preventDefault();
+          inputRef.current?.click();
+        }
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragOver(true);
+      }}
+      onDragLeave={() => setIsDragOver(false)}
+      onDrop={handleDrop}
+      onClick={() => state === 'idle' && inputRef.current?.click()}
+      className={`rounded-lg border border-dashed p-8 flex flex-col items-center gap-3 text-center transition-colors duration-150 ${
+        state === 'idle' ? 'cursor-pointer' : ''
+      } ${
+        isDragOver
+          ? 'border-[#FAFAFA] bg-[#1F1F23]'
+          : 'border-[#27272A] bg-[#111113] hover:border-[#3F3F46] hover:bg-[#1F1F23]/60'
+      }`}
+    >
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".pdf"
+        className="hidden"
+        onChange={(e) => e.target.files?.[0] && processFile(e.target.files[0])}
+      />
+
+      {state === 'idle' && (
+        <>
+          <div className="w-9 h-9 rounded-md bg-[#18181B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA]">
+            <Upload size={16} strokeWidth={1.5} />
+          </div>
+          <div>
+            <p className="text-sm font-medium text-[#FAFAFA]">
+              Drop your PDF resume here, or click to browse
+            </p>
+            <p className="text-xs text-[#71717A] mt-1">
+              PDF only · Extracted locally in your browser
+            </p>
+          </div>
+        </>
+      )}
+
+      {state === 'loading' && (
+        <>
+          <Loader2
+            size={18}
+            strokeWidth={1.5}
+            className="text-[#A1A1AA] animate-spin"
           />
+          <div>
+            <p className="text-sm font-medium text-[#FAFAFA]">
+              Extracting resume text...
+            </p>
+            <p className="text-xs font-mono text-[#71717A] mt-0.5">
+              {fileName}
+            </p>
+          </div>
+        </>
+      )}
 
-          {state === 'idle' && (
-            <>
-              <div className="w-14 h-14 rounded-2xl bg-nt-cyan/10 border border-nt-cyan/20 flex items-center justify-center">
-                <Upload size={24} className="text-nt-cyan" />
-              </div>
-              <div>
-                <p className="text-white font-medium">Drop your resume here</p>
-                <p className="text-gray-500 text-sm mt-1">
-                  or click to browse · PDF only
-                </p>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-gray-600">
-                <div className="h-px w-8 bg-gray-800" />
-                <span>
-                  Extracted text stays local — never stored on servers
-                </span>
-                <div className="h-px w-8 bg-gray-800" />
-              </div>
-            </>
-          )}
+      {state === 'success' && (
+        <>
+          <CheckCircle2
+            size={18}
+            strokeWidth={1.5}
+            className="text-emerald-400"
+          />
+          <div>
+            <p className="text-sm font-medium text-emerald-400">
+              Resume extracted
+            </p>
+            <div className="flex items-center justify-center gap-3 mt-1.5 text-xs text-[#A1A1AA]">
+              <span className="inline-flex items-center gap-1">
+                <FileText size={13} strokeWidth={1.5} />
+                {fileName}
+              </span>
+              <span className="font-mono text-[#71717A] tabular-nums">
+                {wordCount.toLocaleString()} words
+              </span>
+            </div>
+          </div>
+        </>
+      )}
 
-          {state === 'loading' && (
-            <>
-              <div className="w-14 h-14 rounded-2xl bg-nt-purple/10 border border-nt-purple/20 flex items-center justify-center">
-                <Loader2 size={24} className="text-nt-purple animate-spin" />
-              </div>
-              <div>
-                <p className="text-white font-medium">
-                  Extracting resume data…
-                </p>
-                <p className="text-gray-500 text-sm font-mono">{fileName}</p>
-              </div>
-            </>
-          )}
-
-          {state === 'success' && (
-            <>
-              <div className="w-14 h-14 rounded-2xl bg-nt-cyan/10 border border-nt-cyan/30 flex items-center justify-center">
-                <CheckCircle size={24} className="text-nt-cyan" />
-              </div>
-              <div>
-                <p className="text-nt-cyan font-medium">
-                  Resume extracted successfully
-                </p>
-                <div className="flex items-center justify-center gap-3 mt-2 text-sm">
-                  <span className="flex items-center gap-1.5 text-gray-400">
-                    <FileText size={13} />
-                    {fileName}
-                  </span>
-                  <span className="text-nt-cyan/60 font-mono text-xs">
-                    {wordCount.toLocaleString()} words
-                  </span>
-                </div>
-              </div>
-            </>
-          )}
-
-          {state === 'error' && (
-            <>
-              <div className="w-14 h-14 rounded-2xl bg-red-900/20 border border-red-700/30 flex items-center justify-center">
-                <AlertCircle size={24} className="text-red-400" />
-              </div>
-              <div>
-                <p className="text-red-400 font-medium">Extraction failed</p>
-                <p className="text-gray-500 text-sm mt-1 max-w-xs">
-                  {errorMsg}
-                </p>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setState('idle');
-                    setErrorMsg('');
-                  }}
-                  className="mt-3 text-xs text-nt-cyan hover:text-nt-cyan/80 underline"
-                >
-                  Try again
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </GlowCard>
+      {state === 'error' && (
+        <>
+          <AlertCircle size={18} strokeWidth={1.5} className="text-rose-400" />
+          <div>
+            <p className="text-sm font-medium text-rose-400">
+              Extraction failed
+            </p>
+            <p className="text-xs text-[#A1A1AA] mt-1 max-w-sm">{errorMsg}</p>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setState('idle');
+                setErrorMsg('');
+              }}
+              className="mt-3 px-3 py-1.5 rounded-md text-xs font-medium border border-[#27272A] bg-[#18181B] text-[#FAFAFA] hover:bg-[#27272A] transition-colors duration-150"
+            >
+              Try again
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { Brain, ArrowLeft, CheckCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { OnboardingProgress } from '@/components/candidate/OnboardingProgress';
 import { ResumeUploader } from '@/components/candidate/ResumeUploader';
@@ -10,7 +10,7 @@ import { GitHubSync } from '@/components/candidate/GitHubSync';
 import { WebcamVerification } from '@/components/candidate/WebcamVerification';
 import { VoiceCapture } from '@/components/candidate/VoiceCapture';
 import { GlowCard } from '@/components/ui/GlowCard';
-import { addCandidate } from '@/lib/store';
+import { createCandidate } from '@/lib/db';
 import type { OnboardingStep } from '@/types';
 
 export default function CandidateSetupPage() {
@@ -23,12 +23,44 @@ export default function CandidateSetupPage() {
   const [createdId, setCreatedId] = useState('');
   const [prompts, setPrompts] = useState<any[]>([]);
   const [isGeneratingPrompts, setIsGeneratingPrompts] = useState(false);
+  const [proctorWarning, setProctorWarning] = useState(false);
+  const [proctorEvents, setProctorEvents] = useState<
+    Array<{ type: string; timestamp: string }>
+  >([]);
+  const isSubmittingRef = useRef(false);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden && (step === 3 || step === 4)) {
+        setProctorWarning(true);
+        setProctorEvents((prev) => [
+          ...prev,
+          { type: 'tab_switch', timestamp: new Date().toISOString() },
+        ]);
+      }
+    };
+    const handleBlur = () => {
+      if (step === 3 || step === 4) {
+        setProctorWarning(true);
+        setProctorEvents((prev) => [
+          ...prev,
+          { type: 'window_blur', timestamp: new Date().toISOString() },
+        ]);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', handleBlur);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', handleBlur);
+    };
+  }, [step]);
 
   const handleResumeExtracted = async (text: string, name: string) => {
     setResumeText(text);
     setFileName(name);
     setIsGeneratingPrompts(true);
-    
+
     try {
       const res = await fetch('/api/twin/generate-questions', {
         method: 'POST',
@@ -39,202 +71,268 @@ export default function CandidateSetupPage() {
       if (Array.isArray(data) && data.length > 0) {
         setPrompts(data);
       } else {
-        setPrompts([{ type: 'Technical', title: 'Fallback Error', glow: 'purple', text: 'Please explain your background.' }]);
+        setPrompts([
+          {
+            type: 'Technical',
+            title: 'Core Background',
+            glow: 'purple',
+            text: 'Walk through the key architecture and technologies in your primary project.',
+          },
+        ]);
       }
     } catch {
-       setPrompts([{ type: 'Technical', title: 'Fallback Error', glow: 'purple', text: 'Please explain your background.' }]);
+      setPrompts([
+        {
+          type: 'Technical',
+          title: 'Core Background',
+          glow: 'purple',
+          text: 'Walk through the key architecture and technologies in your primary project.',
+        },
+      ]);
     }
-    
+
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(
+        'neurotwin_intake_draft_v1',
+        JSON.stringify({ fileName: name, updatedAt: new Date().toISOString() })
+      );
+    }
     setIsGeneratingPrompts(false);
     setStep(2);
   };
 
-  const handleVerified = (fullTranscript: string, audioData?: string) => {
-    const candidateName =
-      fileName
-        .replace('.pdf', '')
-        .replace(/[-_]/g, ' ')
-        .replace(/\b\w/g, (c) => c.toUpperCase()) || 'Candidate';
+  const handleVerified = async (fullTranscript: string, audioData?: string) => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+    try {
+      const candidateName =
+        fileName
+          .replace('.pdf', '')
+          .replace(/[-_]/g, ' ')
+          .replace(/\b\w/g, (c) => c.toUpperCase()) || 'Candidate';
 
-    let extractedUsername = 'torvalds'; // default fallback for demo
-    if (githubData.includes('github.com/')) {
+      let extractedUsername: string | undefined;
+      const prefixMatch = githubData.match(/^GitHub Username:\s*([^\n\r]+)/i);
+      if (prefixMatch?.[1]) {
+        extractedUsername = prefixMatch[1].trim().replace(/^@/, '');
+      } else if (githubData.includes('github.com/')) {
         const parts = githubData.split('github.com/');
-        if (parts[1]) extractedUsername = parts[1].split('/')[0].split('\n')[0].trim();
-    } else if (githubData.trim()) {
-        extractedUsername = githubData.split('\n')[0].trim();
+        if (parts[1])
+          extractedUsername = parts[1].split('/')[0].split('\n')[0].trim();
+      } else if (githubData.trim()) {
+        extractedUsername = githubData.split('\n')[0].trim().replace(/^@/, '');
+      }
+
+      const tabSwitches = proctorEvents.filter(
+        (e) => e.type === 'tab_switch'
+      ).length;
+      const windowBlurs = proctorEvents.filter(
+        (e) => e.type === 'window_blur'
+      ).length;
+
+      const profile = await createCandidate({
+        resumeText,
+        fullTranscript,
+        githubData,
+        githubUsername: extractedUsername,
+        audioData,
+        candidateName,
+        fileName,
+        uploadedAt: new Date().toISOString(),
+        proctorWarning,
+        proctoringLog: {
+          anomalies: proctorEvents.length,
+          tabSwitches,
+          windowBlurs,
+          proctorWarning,
+          events: proctorEvents,
+        },
+      });
+
+      if (typeof window !== 'undefined') {
+        window.localStorage.removeItem('neurotwin_intake_draft_v1');
+      }
+      setCreatedId(profile.id);
+      setStep('complete');
+      setTimeout(() => router.push('/candidate/dashboard'), 1800);
+    } catch (err) {
+      isSubmittingRef.current = false;
+      throw err;
     }
-
-    const profile = addCandidate({
-      resumeText,
-      fullTranscript,
-      githubData,
-      githubUsername: extractedUsername,
-      audioData,
-      candidateName,
-      fileName,
-      uploadedAt: new Date().toISOString(),
-    });
-
-    setCreatedId(profile.id);
-    setStep('complete');
-    setTimeout(() => router.push('/recruiter/dashboard'), 2000);
   };
 
-  return (
-    <div className="min-h-screen bg-nt-bg bg-grid relative">
-      <div className="fixed top-0 right-0 w-96 h-96 rounded-full bg-nt-cyan/3 blur-3xl pointer-events-none" />
-      <div className="fixed bottom-0 left-0 w-96 h-96 rounded-full bg-nt-purple/3 blur-3xl pointer-events-none" />
+  const stepLabel = step === 'complete' ? 'Complete' : `Step ${step} of 4`;
 
-      {/* Nav */}
-      <nav className="relative z-10 flex items-center justify-between px-6 py-4 border-b border-nt-border/50">
+  return (
+    <div className="min-h-screen bg-[#09090B] text-[#FAFAFA] flex flex-col">
+      {/* Compact Top Utility Bar (48px) */}
+      <header className="h-12 px-6 border-b border-[#27272A] flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link
-            href="/"
-            className="flex items-center gap-1.5 text-gray-600 hover:text-gray-400 text-sm transition-colors"
+            href="/candidate/dashboard"
+            className="inline-flex items-center gap-1.5 text-xs text-[#A1A1AA] hover:text-[#FAFAFA] transition-colors duration-150"
           >
-            <ArrowLeft size={14} />
-            Home
+            <ArrowLeft size={14} strokeWidth={1.5} />
+            <span>Dashboard</span>
           </Link>
-          <div className="w-px h-4 bg-gray-800" />
+          <span className="text-[#27272A]">/</span>
           <div className="flex items-center gap-2">
-            <Brain size={13} className="text-nt-cyan" />
-            <span className="font-display text-sm font-bold text-white tracking-wider">
-              NEURO<span className="text-nt-cyan">TWIN</span>
+            <span className="w-4 h-4 rounded bg-[#F4F4F5] text-[#09090B] flex items-center justify-center text-[10px] font-mono font-semibold">
+              N
+            </span>
+            <span className="text-xs font-medium text-[#FAFAFA]">
+              Candidate Onboarding
             </span>
           </div>
         </div>
-        <span className="text-xs font-mono text-gray-700">Candidate Setup</span>
-      </nav>
+        <span className="text-[11px] font-mono text-[#71717A] tabular-nums">
+          {stepLabel}
+        </span>
+      </header>
 
-      <div className="relative z-10 max-w-4xl mx-auto px-6 py-10">
-        {/* Header */}
-        <div className="text-center mb-10">
-          <h1 className="text-2xl font-display font-bold text-white mb-2">
-            Build Your <span className="text-nt-cyan">Digital Twin</span>
+      {/* Focused Centered Container (max-w-[672px]) */}
+      <main className="flex-1 w-full max-w-[672px] mx-auto px-4 py-8">
+        <div className="mb-6">
+          <h1 className="text-xl font-medium tracking-tight text-[#FAFAFA] mb-1">
+            Candidate Verification Intake
           </h1>
-          <p className="text-gray-500 text-sm">
-            Three steps to create a verified AI that speaks on your behalf
+          <p className="text-sm text-[#A1A1AA]">
+            Complete four verification steps to assemble your evidence-backed
+            candidate profile.
           </p>
         </div>
 
-        <div className="mb-10">
+        <div className="mb-6">
           <OnboardingProgress
             currentStep={step === 'complete' ? 5 : (step as number)}
           />
         </div>
 
-        <div className="max-w-3xl mx-auto">
-          {/* Step 1 */}
-          {step === 1 && (
-            <GlowCard glowColor="cyan" hover={false} className="p-6 relative">
-              <h2 className="text-base font-semibold text-white mb-1">
-                Upload Your Resume
+        {/* Step 1: Resume Upload */}
+        {step === 1 && (
+          <GlowCard className="p-5">
+            <div className="mb-4">
+              <h2 className="text-sm font-medium text-[#FAFAFA]">
+                1. Upload Resume
               </h2>
-              <p className="text-gray-500 text-sm mb-5">
-                Extracted locally — your raw text becomes the first layer of
-                your knowledge base.
+              <p className="text-xs text-[#A1A1AA] mt-0.5">
+                Text is extracted client-side and forms the primary document
+                source for your knowledge base.
               </p>
-              
-              {!isGeneratingPrompts ? (
-                <ResumeUploader onExtracted={handleResumeExtracted} />
-              ) : (
-                <div className="py-12 flex flex-col items-center justify-center animate-pulse">
-                  <Brain className="text-nt-purple mb-4 animate-bounce" size={32} />
-                  <p className="text-nt-purple font-mono text-sm tracking-widest uppercase">Analyzing Resume</p>
-                  <p className="text-gray-500 text-xs mt-2">Generating 8 custom tailored questions...</p>
-                </div>
-              )}
-            </GlowCard>
-          )}
-
-          {/* Step 2: GitHub Integration */}
-          {step === 2 && (
-            <GitHubSync
-              onComplete={(data) => {
-                setGithubData(data);
-                setStep(3);
-              }}
-            />
-          )}
-
-          {/* Step 3 */}
-          {step === 3 && (
-            <GlowCard glowColor="cyan" hover={false} className="p-6">
-              <h2 className="text-base font-semibold text-white mb-1">
-                Identity Verification
-              </h2>
-              <p className="text-gray-500 text-sm mb-5">
-                Prove you're a real human, not a bot submitting on your behalf.
-              </p>
-              <WebcamVerification onReady={() => setWebcamReady(true)} />
-              {webcamReady && (
-                <button
-                  onClick={() => setStep(4)}
-                  className="mt-4 w-full py-3 rounded-xl font-medium text-sm bg-nt-cyan/10 border border-nt-cyan text-nt-cyan hover:bg-nt-cyan/20 transition-all shadow-glow-cyan"
-                >
-                  ✓ Confirmed — Proceed to Voice Interview
-                </button>
-              )}
-            </GlowCard>
-          )}
-
-          {/* Step 4 */}
-          {step === 4 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <GlowCard
-                glowColor="cyan"
-                hover={false}
-                className="overflow-hidden"
-              >
-                <div className="p-4 border-b border-nt-border">
-                  <h3 className="text-sm font-semibold text-white">
-                    Live Identity Feed
-                  </h3>
-                  <p className="text-xs text-gray-600 mt-0.5">
-                    Active during your recording
-                  </p>
-                </div>
-                <WebcamVerification compact autoStart={true} />
-              </GlowCard>
-
-              <GlowCard glowColor="purple" hover={false} className="p-5">
-                <h2 className="text-sm font-semibold text-white mb-1">
-                  Voice Interview
-                </h2>
-                <p className="text-xs text-gray-500 mb-4">
-                  Your answer becomes the second layer of the knowledge base —
-                  the "Live Interview" source.
-                </p>
-                <VoiceCapture prompts={prompts} onVerified={handleVerified} />
-              </GlowCard>
             </div>
-          )}
 
-          {/* Complete */}
-          {step === 'complete' && (
-            <GlowCard
-              glowColor="cyan"
-              hover={false}
-              className="p-10 text-center"
-            >
-              <div className="w-16 h-16 rounded-2xl bg-nt-cyan/10 border border-nt-cyan/30 flex items-center justify-center mx-auto mb-4">
-                <CheckCircle size={28} className="text-nt-cyan" />
-              </div>
-              <h2 className="text-xl font-display font-bold text-white mb-2">
-                Twin <span className="text-nt-cyan">Online</span>
-              </h2>
-              <p className="text-gray-500 text-sm mb-1">
-                Your knowledge base is ready. Redirecting to the talent pool…
-              </p>
-              {createdId && (
-                <p className="text-xs font-mono text-gray-700 mt-2">
-                  ID: {createdId}
+            {!isGeneratingPrompts ? (
+              <ResumeUploader onExtracted={handleResumeExtracted} />
+            ) : (
+              <div className="py-10 flex flex-col items-center justify-center text-center border border-[#27272A] rounded-lg bg-[#1F1F23]">
+                <Loader2
+                  size={20}
+                  strokeWidth={1.5}
+                  className="text-[#A1A1AA] animate-spin mb-3"
+                />
+                <p className="text-sm font-medium text-[#FAFAFA]">
+                  Analyzing Resume
                 </p>
-              )}
+                <p className="text-xs text-[#71717A] mt-1">
+                  Generating 4 tailored interview questions...
+                </p>
+              </div>
+            )}
+          </GlowCard>
+        )}
+
+        {/* Step 2: GitHub Integration */}
+        {step === 2 && (
+          <GitHubSync
+            onComplete={(data) => {
+              setGithubData(data);
+              setStep(3);
+            }}
+          />
+        )}
+
+        {/* Step 3: Identity Verification */}
+        {step === 3 && (
+          <GlowCard className="p-5 space-y-4">
+            <div>
+              <h2 className="text-sm font-medium text-[#FAFAFA]">
+                3. Identity Verification
+              </h2>
+              <p className="text-xs text-[#A1A1AA] mt-0.5">
+                Enable camera access to verify live human presence before
+                starting the recorded interview.
+              </p>
+            </div>
+
+            <WebcamVerification onReady={() => setWebcamReady(true)} />
+
+            {webcamReady && (
+              <button
+                type="button"
+                onClick={() => setStep(4)}
+                className="w-full py-2 px-4 rounded-md text-sm font-medium bg-[#F4F4F5] text-[#09090B] hover:bg-[#E4E4E7] transition-colors duration-150"
+              >
+                Continue to Voice Interview
+              </button>
+            )}
+          </GlowCard>
+        )}
+
+        {/* Step 4: Voice Interview */}
+        {step === 4 && (
+          <div className="space-y-4">
+            <GlowCard className="overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-[#27272A] flex items-center justify-between">
+                <span className="text-xs font-medium text-[#FAFAFA]">
+                  Live Identity Feed
+                </span>
+                <span className="text-[11px] font-mono text-[#71717A]">
+                  Active during recording
+                </span>
+              </div>
+              <WebcamVerification compact autoStart={true} />
             </GlowCard>
-          )}
-        </div>
-      </div>
+
+            <GlowCard className="p-5">
+              <div className="mb-4">
+                <h2 className="text-sm font-medium text-[#FAFAFA]">
+                  4. Voice Interview
+                </h2>
+                <p className="text-xs text-[#A1A1AA] mt-0.5">
+                  Spoken responses are transcribed and attributed as Live
+                  Interview evidence.
+                </p>
+              </div>
+              <VoiceCapture prompts={prompts} onVerified={handleVerified} />
+            </GlowCard>
+          </div>
+        )}
+
+        {/* Complete */}
+        {step === 'complete' && (
+          <GlowCard className="p-8 text-center">
+            <div className="w-10 h-10 rounded-md bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center mx-auto mb-3">
+              <CheckCircle2
+                size={20}
+                strokeWidth={1.5}
+                className="text-emerald-400"
+              />
+            </div>
+            <h2 className="text-base font-medium text-[#FAFAFA] mb-1">
+              Candidate Profile Created
+            </h2>
+            <p className="text-sm text-[#A1A1AA]">
+              Knowledge base assembled and synced. Redirecting to Candidate
+              Portal...
+            </p>
+            {createdId && (
+              <p className="text-xs font-mono text-[#71717A] mt-3 tabular-nums">
+                ID: {createdId}
+              </p>
+            )}
+          </GlowCard>
+        )}
+      </main>
     </div>
   );
 }

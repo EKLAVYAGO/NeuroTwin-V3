@@ -1,10 +1,23 @@
 import type { Metadata } from 'next';
+import { Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-sans',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-mono',
+  display: 'swap',
+});
+
 export const metadata: Metadata = {
-  title: 'NeuroTwin — AI Digital Twin Recruitment',
+  title: 'NeuroTwin — Candidate Verification & Interview Intelligence',
   description:
-    'Interactive AI Digital Twin platform for verified technical recruitment',
+    'Enterprise candidate verification, evidence-backed twin interviews, and structured hiring evaluation.',
 };
 
 export default function RootLayout({
@@ -13,8 +26,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark">
-      <body className="bg-nt-bg text-gray-100 font-body antialiased min-h-screen">
+    <html
+      lang="en"
+      className={`dark ${inter.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="bg-[#09090B] text-[#FAFAFA] font-sans antialiased min-h-screen">
         {children}
       </body>
     </html>

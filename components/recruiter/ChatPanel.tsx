@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Send } from 'lucide-react';
+import { Send, MessageSquare } from 'lucide-react';
 import { MessageBubble } from './MessageBubble';
 import { MicButton } from './MicButton';
 import { LoadingPulse } from '@/components/ui/LoadingPulse';
@@ -40,22 +40,19 @@ export function ChatPanel({
   };
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Messages area */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-thumb-gray-800 scrollbar-track-transparent">
+    <div className="flex flex-col h-full bg-[#09090B]">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-full gap-3 text-center py-12">
-            <div className="w-12 h-12 rounded-2xl bg-nt-cyan/5 border border-nt-cyan/10 flex items-center justify-center">
-              <span className="text-nt-cyan text-lg">💬</span>
+          <div className="flex flex-col items-center justify-center h-full gap-2 text-center py-12">
+            <div className="w-9 h-9 rounded-md bg-[#18181B] border border-[#27272A] flex items-center justify-center text-[#71717A]">
+              <MessageSquare size={16} strokeWidth={1.5} />
             </div>
-            <div>
-              <p className="text-gray-500 text-sm">
-                Hold the mic button and ask the Twin a question
-              </p>
-              <p className="text-gray-700 text-xs mt-1 font-mono">
-                All answers are grounded in verified candidate data
-              </p>
-            </div>
+            <p className="text-sm text-[#A1A1AA]">
+              Ask a question to query the candidate&apos;s knowledge base
+            </p>
+            <p className="text-xs font-mono text-[#71717A]">
+              All responses are grounded in verified candidate records
+            </p>
           </div>
         )}
 
@@ -69,8 +66,8 @@ export function ChatPanel({
 
         {isLoading && (
           <div className="flex justify-start">
-            <div className="bg-nt-bg-3 border border-nt-border rounded-2xl rounded-tl-sm">
-              <LoadingPulse label="Twin is formulating" />
+            <div className="bg-[#18181B] border border-[#27272A] rounded-lg">
+              <LoadingPulse label="Querying knowledge base..." />
             </div>
           </div>
         )}
@@ -78,10 +75,8 @@ export function ChatPanel({
         <div ref={bottomRef} />
       </div>
 
-      {/* Input bar */}
-      <div className="p-4 border-t border-nt-border bg-nt-bg/80 backdrop-blur-sm">
-        <div className="flex items-end gap-3">
-          {/* Text input fallback */}
+      <div className="p-3.5 border-t border-[#27272A] bg-[#111113]">
+        <div className="flex items-end gap-2">
           <div className="flex-1 relative">
             <textarea
               value={textInput}
@@ -92,22 +87,21 @@ export function ChatPanel({
                   handleTextSend();
                 }
               }}
-              placeholder="Type a question or hold mic to speak…"
+              placeholder="Type a question or hold mic to speak..."
               rows={1}
-              className="w-full bg-nt-bg-2 border border-nt-border rounded-xl px-4 py-2.5 text-sm text-gray-300 placeholder:text-gray-700 focus:outline-none focus:border-nt-cyan/40 resize-none transition-colors"
-              style={{ minHeight: '42px', maxHeight: '120px' }}
+              className="w-full bg-[#09090B] border border-[#27272A] rounded-md px-3 py-2 text-sm text-[#FAFAFA] placeholder:text-[#71717A] focus:outline-none focus:border-[#3F3F46] resize-none transition-colors duration-150"
+              style={{ minHeight: '38px', maxHeight: '110px' }}
             />
-            {textInput && (
-              <button
-                onClick={handleTextSend}
-                disabled={isLoading}
-                className="absolute right-2 bottom-2 p-1.5 rounded-lg bg-nt-cyan/10 text-nt-cyan hover:bg-nt-cyan/20 transition-colors disabled:opacity-40"
-              >
-                <Send size={14} />
-              </button>
-            )}
           </div>
-
+          <button
+            type="button"
+            onClick={handleTextSend}
+            disabled={isLoading || !textInput.trim()}
+            aria-label="Send question"
+            className="h-[38px] px-3 rounded-md bg-[#F4F4F5] text-[#09090B] hover:bg-[#E4E4E7] disabled:opacity-40 transition-colors duration-150"
+          >
+            <Send size={14} strokeWidth={1.5} />
+          </button>
           <MicButton state={micState} onStart={onMicStart} onStop={onMicStop} />
         </div>
       </div>

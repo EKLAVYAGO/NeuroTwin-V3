@@ -1,18 +1,76 @@
 // ── Candidate ──────────────────────────────────────────────────────────────
+export type PipelineStatus =
+  | 'Applied'
+  | 'Shortlisted'
+  | 'Round 2'
+  | 'Rejected'
+  | 'Hired';
+
+export interface CodeSubmission {
+  code: string;
+  language: string;
+  output: string;
+  passed: boolean;
+}
+
+export interface ProctoringLog {
+  anomalies?: number;
+  tabSwitches?: number;
+  windowBlurs?: number;
+  proctorWarning?: boolean;
+  events?: Array<{ type: string; timestamp: string }>;
+}
+
+export interface JDMatchEvaluation {
+  score: number;
+  jdSnippet?: string;
+  matching_skills?: string[];
+  missing_skills?: string[];
+  updatedAt?: string;
+}
+
+export interface EvaluationRecord {
+  id?: string;
+  candidate_id?: string;
+  psychometrics?: AnalyticsResponse | null;
+  trust_score?: Record<string, unknown> | null;
+  consistency_table?: Record<string, unknown> | null;
+  jd_match?: JDMatchEvaluation | null;
+  hire_recommendation?: Record<string, unknown> | null;
+  created_at?: string;
+}
+
+export interface ActivityLogEntry {
+  id: string;
+  candidate_id: string;
+  event_type: string;
+  description: string;
+  metadata?: Record<string, unknown> | null;
+  created_at: string;
+}
+
 export interface CandidateProfile {
   id: string;
   candidateName: string;
   fileName: string;
   resumeText: string;
-  verifiedTranscript: string;
+  verifiedTranscript?: string;
+  fullTranscript?: string;
   candidateKnowledgeBase: string;
   uploadedAt: string;
   wordCount: number;
+  proctorWarning?: boolean;
+  isGhost?: boolean;
 }
 
 // ── Chat ───────────────────────────────────────────────────────────────────
-export type MessageRole = 'recruiter' | 'twin';
-export type SourceType = 'Resume' | 'Live Interview' | 'Unknown';
+export type MessageRole =
+  | 'recruiter'
+  | 'twin'
+  | 'agent_cto'
+  | 'agent_hr'
+  | 'agent_pm';
+export type SourceType = 'Resume' | 'GitHub' | 'Live Interview' | 'Unknown';
 
 export interface TwinMessage {
   id: string;

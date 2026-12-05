@@ -15,36 +15,36 @@ interface StatusBadgeProps {
 
 const statusConfig: Record<
   Status,
-  { color: string; dot: string; label: string }
+  { classes: string; dot: string; label: string }
 > = {
   idle: {
-    color: 'text-gray-400 bg-gray-800/60 border-gray-700/50',
-    dot: 'bg-gray-500',
+    classes: 'text-[#A1A1AA] bg-[#1F1F23] border-[#27272A]',
+    dot: 'bg-[#71717A]',
     label: 'Idle',
   },
   recording: {
-    color: 'text-red-400 bg-red-900/30 border-red-700/50',
-    dot: 'bg-red-400 animate-pulse',
+    classes: 'text-rose-400 bg-rose-500/10 border-rose-500/25',
+    dot: 'bg-rose-400',
     label: 'Recording',
   },
   processing: {
-    color: 'text-nt-purple bg-purple-900/30 border-purple-700/50',
-    dot: 'bg-nt-purple animate-pulse',
+    classes: 'text-amber-400 bg-amber-500/10 border-amber-500/25',
+    dot: 'bg-amber-400',
     label: 'Processing',
   },
   verified: {
-    color: 'text-nt-cyan bg-cyan-900/20 border-cyan-700/30',
-    dot: 'bg-nt-cyan',
+    classes: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/25',
+    dot: 'bg-emerald-400',
     label: 'Verified',
   },
   active: {
-    color: 'text-nt-cyan bg-cyan-900/20 border-cyan-700/30',
-    dot: 'bg-nt-cyan animate-pulse',
+    classes: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/25',
+    dot: 'bg-emerald-400',
     label: 'Active',
   },
   error: {
-    color: 'text-red-400 bg-red-900/30 border-red-700/50',
-    dot: 'bg-red-400',
+    classes: 'text-rose-400 bg-rose-500/10 border-rose-500/25',
+    dot: 'bg-rose-400',
     label: 'Error',
   },
 };
@@ -53,7 +53,7 @@ export function StatusBadge({ status, label }: StatusBadgeProps) {
   const config = statusConfig[status];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-medium border ${config.color}`}
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-mono font-medium border ${config.classes}`}
     >
       <span className={`w-1.5 h-1.5 rounded-full ${config.dot}`} />
       {label || config.label}
