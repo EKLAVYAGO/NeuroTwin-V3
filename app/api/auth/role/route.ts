@@ -35,6 +35,29 @@ export async function POST(req: Request) {
       .eq('id', user.id)
       .maybeSingle();
 
+    if (!existingProfile) {
+      const meta = (user.user_metadata || {}) as Record<string, unknown>;
+      await supabase.from('profiles').upsert(
+        {
+          id: user.id,
+          email: user.email ?? null,
+          full_name:
+            typeof meta.full_name === 'string'
+              ? meta.full_name
+              : typeof meta.name === 'string'
+                ? meta.name
+                : null,
+          avatar_url:
+            typeof meta.avatar_url === 'string'
+              ? meta.avatar_url
+              : typeof meta.picture === 'string'
+                ? meta.picture
+                : null,
+        },
+        { onConflict: 'id' }
+      );
+    }
+
     if (existingProfile?.role && existingProfile.role !== requestedRole) {
       return NextResponse.json(
         {

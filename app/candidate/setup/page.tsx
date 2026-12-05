@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Loader2, AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
 import { OnboardingProgress } from '@/components/candidate/OnboardingProgress';
 import { ResumeUploader } from '@/components/candidate/ResumeUploader';
@@ -10,7 +10,7 @@ import { GitHubSync } from '@/components/candidate/GitHubSync';
 import { WebcamVerification } from '@/components/candidate/WebcamVerification';
 import { VoiceCapture } from '@/components/candidate/VoiceCapture';
 import { GlowCard } from '@/components/ui/GlowCard';
-import { createCandidate } from '@/lib/db';
+import { createCandidate, onDbWarning } from '@/lib/db';
 import type { OnboardingStep } from '@/types';
 
 export default function CandidateSetupPage() {
@@ -24,10 +24,16 @@ export default function CandidateSetupPage() {
   const [prompts, setPrompts] = useState<any[]>([]);
   const [isGeneratingPrompts, setIsGeneratingPrompts] = useState(false);
   const [proctorWarning, setProctorWarning] = useState(false);
+  const [dbWarning, setDbWarning] = useState<string | null>(null);
   const [proctorEvents, setProctorEvents] = useState<
     Array<{ type: string; timestamp: string }>
   >([]);
   const isSubmittingRef = useRef(false);
+
+  useEffect(() => {
+    const unsub = onDbWarning((w) => setDbWarning(w));
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -207,6 +213,17 @@ export default function CandidateSetupPage() {
             currentStep={step === 'complete' ? 5 : (step as number)}
           />
         </div>
+
+        {dbWarning && (
+          <div className="mb-4 rounded-md border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 flex items-center gap-2 text-xs font-mono text-amber-300">
+            <AlertTriangle
+              size={14}
+              strokeWidth={1.5}
+              className="text-amber-400 flex-shrink-0"
+            />
+            <span>{dbWarning}</span>
+          </div>
+        )}
 
         {/* Step 1: Resume Upload */}
         {step === 1 && (

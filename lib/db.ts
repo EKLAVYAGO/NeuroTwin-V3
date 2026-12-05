@@ -1,4 +1,4 @@
-import { supabase, type Json } from './supabase';
+import { getSupabaseClient, type Json } from './supabase';
 import {
   addCandidate,
   buildKnowledgeBase,
@@ -276,6 +276,7 @@ export async function seedDemoCandidatesToSupabase(): Promise<{
   seeded: number;
   error?: string;
 }> {
+  const supabase = getSupabaseClient();
   if (!supabase) {
     notifyDbStatus('Supabase not configured — using local demo cache.');
     return { seeded: 0, error: 'Supabase client unavailable' };
@@ -314,6 +315,7 @@ export async function seedDemoCandidatesToSupabase(): Promise<{
 export async function fetchAllCandidates(options?: {
   autoSeed?: boolean;
 }): Promise<CandidateProfile[]> {
+  const supabase = getSupabaseClient();
   if (!supabase) {
     notifyDbStatus('Supabase not configured — running on local cache.');
     return getAllCandidates();
@@ -380,6 +382,7 @@ export interface MyCandidateStatus {
 }
 
 export async function fetchMyCandidateStatus(): Promise<MyCandidateStatus | null> {
+  const supabase = getSupabaseClient();
   if (!supabase) return null;
   try {
     const { data, error } = await supabase.rpc('get_my_candidate_status');
@@ -395,6 +398,7 @@ export async function fetchMyCandidateStatus(): Promise<MyCandidateStatus | null
 export async function fetchCandidateById(
   id: string
 ): Promise<CandidateProfile | null> {
+  const supabase = getSupabaseClient();
   if (!supabase || !isValidUuid(id)) {
     return getCandidate(id);
   }
@@ -439,6 +443,7 @@ export async function createCandidate(
     id: payload.id || generateUUID(),
   });
 
+  const supabase = getSupabaseClient();
   if (!supabase) {
     notifyDbStatus('Supabase not configured — candidate saved locally.');
     return localProfile;
@@ -448,6 +453,10 @@ export async function createCandidate(
     const {
       data: { user },
     } = await supabase.auth.getUser();
+
+    if (!user) {
+      throw new Error('Authentication session expired — please sign in again');
+    }
 
     const insertRow = {
       ...toDbInsertPayload(localProfile),
@@ -504,6 +513,7 @@ export async function updateCandidateStatus(
     upsertLocalCandidate({ ...existing, pipelineStatus: status });
   }
 
+  const supabase = getSupabaseClient();
   if (!supabase || !isValidUuid(id)) return false;
 
   try {
@@ -539,6 +549,7 @@ export async function updateCandidateNotes(
     upsertLocalCandidate({ ...existing, recruiterNotes: notes });
   }
 
+  const supabase = getSupabaseClient();
   if (!supabase || !isValidUuid(id)) return false;
 
   try {
@@ -593,6 +604,7 @@ export async function saveEvaluation(
     });
   }
 
+  const supabase = getSupabaseClient();
   if (!supabase || !isValidUuid(candidateId)) return mergedLocal;
 
   try {
@@ -673,6 +685,7 @@ export async function saveEvaluation(
 export async function fetchTwinMessages(
   candidateId: string
 ): Promise<TwinMessage[]> {
+  const supabase = getSupabaseClient();
   if (!supabase || !isValidUuid(candidateId)) {
     return readLocalMessages(candidateId);
   }
@@ -732,6 +745,7 @@ export async function saveTwinMessage(
   const existingLocal = readLocalMessages(candidateId);
   writeLocalMessages(candidateId, [...existingLocal, normalizedMsg]);
 
+  const supabase = getSupabaseClient();
   if (!supabase || !isValidUuid(candidateId)) return normalizedMsg;
 
   try {
@@ -779,6 +793,7 @@ export async function logActivity(
     });
   }
 
+  const supabase = getSupabaseClient();
   if (!supabase || !isValidUuid(candidateId)) return entry;
 
   try {
@@ -809,6 +824,7 @@ export async function deleteCandidate(id: string): Promise<boolean> {
     window.localStorage.removeItem(normalizeMessageCacheKey(id));
   }
 
+  const supabase = getSupabaseClient();
   if (!supabase || !isValidUuid(id)) return true;
 
   try {

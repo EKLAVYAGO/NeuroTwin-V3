@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import QRCode from 'react-qr-code';
 import {
@@ -98,7 +98,6 @@ function SourceBadge({ source }: { source: SourceType }) {
 
 export default function InterviewPage() {
   const params = useParams();
-  const router = useRouter();
   const id = params.id as string;
 
   const [candidate, setCandidate] = useState<CandidateProfile | null>(null);
@@ -117,6 +116,7 @@ export default function InterviewPage() {
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
   const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(false);
   const [dbWarning, setDbWarning] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
   const [pipelineStatus, setPipelineStatus] = useState<string>('Applied');
   const [recruiterNotes, setRecruiterNotes] = useState<string>('');
   const [isSavingNotes, setIsSavingNotes] = useState(false);
@@ -161,7 +161,7 @@ export default function InterviewPage() {
 
       const resolved = remote || local;
       if (!resolved) {
-        router.replace('/recruiter/dashboard');
+        setNotFound(true);
         return;
       }
 
@@ -216,7 +216,7 @@ export default function InterviewPage() {
       cancelled = true;
       unsub();
     };
-  }, [id, router]);
+  }, [id]);
 
   useEffect(() => {
     if (activeTab === 'chat') {
@@ -539,6 +539,30 @@ export default function InterviewPage() {
       setMicState('idle');
     }
   }, [isListening, transcript, micState]);
+
+  if (notFound) {
+    return (
+      <div className="min-h-screen bg-[#09090B] text-[#FAFAFA] flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-lg border border-[#27272A] bg-[#18181B] p-6 text-center space-y-3">
+          <h1 className="text-base font-medium text-[#FAFAFA]">
+            Candidate Record Unavailable
+          </h1>
+          <p className="text-sm text-[#A1A1AA]">
+            {dbWarning ||
+              'This candidate record could not be loaded from Supabase or your local workspace cache.'}
+          </p>
+          <div className="pt-2 flex items-center justify-center gap-2.5">
+            <Link
+              href="/recruiter/dashboard"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-medium bg-[#F4F4F5] text-[#09090B] hover:bg-[#E4E4E7] transition-colors duration-150"
+            >
+              Back to Candidate Pool
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!candidate) {
     return (

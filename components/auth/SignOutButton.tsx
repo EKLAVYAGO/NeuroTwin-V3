@@ -8,11 +8,13 @@ import { clearPool } from '@/lib/store';
 interface SignOutButtonProps {
   className?: string;
   compact?: boolean;
+  label?: string;
 }
 
 export function SignOutButton({
   className = '',
   compact = false,
+  label = 'Sign Out',
 }: SignOutButtonProps) {
   const [loading, setLoading] = useState(false);
 
@@ -53,7 +55,7 @@ export function SignOutButton({
       ) : (
         <LogOut size={13} strokeWidth={1.5} />
       )}
-      <span>{loading ? 'Signing out...' : 'Sign Out'}</span>
+      <span>{loading ? 'Signing out...' : label}</span>
     </button>
   );
 }

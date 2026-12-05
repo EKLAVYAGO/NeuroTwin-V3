@@ -6,43 +6,83 @@ import {
   ShieldCheck,
   FileText,
   Check,
+  AlertCircle,
 } from 'lucide-react';
+import { getAuthContext } from '@/lib/auth';
+import { SignOutButton } from '@/components/auth/SignOutButton';
 
-export default function HomePage() {
+export const dynamic = 'force-dynamic';
+
+export default async function HomePage() {
+  const auth = await getAuthContext();
+  const role = auth?.role ?? null;
+  const isSignedIn = Boolean(auth);
+
   return (
     <div className="min-h-screen bg-[#09090B] text-[#FAFAFA] flex flex-col">
       {/* Compact Top Utility Bar (48px) */}
-      <header className="h-12 px-6 border-b border-[#27272A] flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <span className="w-5 h-5 rounded-md bg-[#F4F4F5] text-[#09090B] flex items-center justify-center text-[11px] font-mono font-semibold">
+      <header className="h-12 px-6 border-b border-[#27272A] flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-5 h-5 rounded-md bg-[#F4F4F5] text-[#09090B] flex items-center justify-center text-[11px] font-mono font-semibold flex-shrink-0">
             N
           </span>
           <span className="text-sm font-medium tracking-tight text-[#FAFAFA]">
             NeuroTwin
           </span>
           <span className="hidden sm:inline-block text-[#27272A]">/</span>
-          <span className="hidden sm:inline-block text-xs text-[#71717A]">
+          <span className="hidden sm:inline-block text-xs text-[#71717A] truncate">
             Candidate Verification & Interview Intelligence
           </span>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono text-[#A1A1AA] border border-[#27272A] bg-[#18181B] rounded-md px-2.5 py-1">
+        <div className="flex items-center gap-2.5 flex-shrink-0">
+          <div className="hidden md:flex items-center gap-2 text-[11px] font-mono text-[#A1A1AA] border border-[#27272A] bg-[#18181B] rounded-md px-2.5 py-1">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
             <span>Evidence-Cited RAG</span>
           </div>
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium bg-[#F4F4F5] text-[#09090B] hover:bg-[#E4E4E7] transition-colors duration-150"
-          >
-            <span>Sign In</span>
-            <ArrowRight size={13} strokeWidth={1.5} />
-          </Link>
+          {isSignedIn ? (
+            <>
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-md border border-[#27272A] bg-[#18181B] text-[#A1A1AA]">
+                {role ? role.toUpperCase() : 'ROLE PENDING'}
+                {auth?.email ? ` · ${auth.email}` : ''}
+              </span>
+              <SignOutButton compact />
+            </>
+          ) : (
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium bg-[#F4F4F5] text-[#09090B] hover:bg-[#E4E4E7] transition-colors duration-150"
+            >
+              <span>Sign In</span>
+              <ArrowRight size={13} strokeWidth={1.5} />
+            </Link>
+          )}
         </div>
       </header>
 
       {/* Main Centered Content */}
       <main className="flex-1 flex flex-col justify-center max-w-4xl w-full mx-auto px-6 py-10">
+        {isSignedIn && !role && (
+          <div className="mb-6 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-xs text-amber-200">
+              <AlertCircle
+                size={15}
+                strokeWidth={1.5}
+                className="text-amber-400 flex-shrink-0"
+              />
+              <span>
+                Select your role (Candidate or Recruiter) to unlock your portal.
+              </span>
+            </div>
+            <Link
+              href="/onboarding/role"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#F4F4F5] text-[#09090B] hover:bg-[#E4E4E7] transition-colors"
+            >
+              <span>Complete Role Setup</span>
+              <ArrowRight size={13} strokeWidth={1.5} />
+            </Link>
+          </div>
+        )}
         <div className="mb-8">
           <p className="text-[11px] font-mono uppercase tracking-wider text-[#71717A] mb-2">
             Select Workspace
@@ -99,13 +139,30 @@ export default function HomePage() {
               </ul>
             </div>
 
-            <Link
-              href="/candidate/dashboard"
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium border border-[#27272A] bg-[#1F1F23] text-[#FAFAFA] hover:bg-[#27272A] hover:border-[#3F3F46] transition-colors duration-150"
-            >
-              <span>Open Candidate Portal</span>
-              <ArrowRight size={15} strokeWidth={1.5} />
-            </Link>
+            {role === 'recruiter' ? (
+              <div className="space-y-2">
+                <p className="text-[11px] font-mono text-amber-400">
+                  Signed in as Recruiter — candidate intake requires a Candidate
+                  account.
+                </p>
+                <SignOutButton
+                  className="w-full py-2"
+                  label="Sign Out & Switch to Candidate"
+                />
+              </div>
+            ) : (
+              <Link
+                href={
+                  isSignedIn && !role
+                    ? '/onboarding/role'
+                    : '/candidate/dashboard'
+                }
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium border border-[#27272A] bg-[#1F1F23] text-[#FAFAFA] hover:bg-[#27272A] hover:border-[#3F3F46] transition-colors duration-150"
+              >
+                <span>Open Candidate Portal</span>
+                <ArrowRight size={15} strokeWidth={1.5} />
+              </Link>
+            )}
           </div>
 
           {/* Recruiter Workspace */}
@@ -165,13 +222,30 @@ export default function HomePage() {
               </ul>
             </div>
 
-            <Link
-              href="/recruiter/dashboard"
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-[#F4F4F5] text-[#09090B] hover:bg-[#E4E4E7] transition-colors duration-150"
-            >
-              <span>Open Recruiter Workspace</span>
-              <ArrowRight size={15} strokeWidth={1.5} />
-            </Link>
+            {role === 'candidate' ? (
+              <div className="space-y-2">
+                <p className="text-[11px] font-mono text-amber-400">
+                  Signed in as Candidate — recruiter workspace requires a
+                  Recruiter account.
+                </p>
+                <SignOutButton
+                  className="w-full py-2"
+                  label="Sign Out & Switch to Recruiter"
+                />
+              </div>
+            ) : (
+              <Link
+                href={
+                  isSignedIn && !role
+                    ? '/onboarding/role'
+                    : '/recruiter/dashboard'
+                }
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-[#F4F4F5] text-[#09090B] hover:bg-[#E4E4E7] transition-colors duration-150"
+              >
+                <span>Open Recruiter Workspace</span>
+                <ArrowRight size={15} strokeWidth={1.5} />
+              </Link>
+            )}
           </div>
         </div>
       </main>

@@ -5,16 +5,35 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowRight, ShieldCheck, FileText, Code, Loader2 } from 'lucide-react';
 import { fetchCandidateById } from '@/lib/db';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import type { CandidateProfile } from '@/lib/store';
+import type { UserRole } from '@/lib/supabase';
 
 export default function SharedTwinDossierPage() {
   const params = useParams();
   const id = params.id as string;
   const [candidate, setCandidate] = useState<CandidateProfile | null>(null);
+  const [viewerRole, setViewerRole] = useState<UserRole | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
+    try {
+      const sb = createBrowserSupabaseClient();
+      sb.auth.getUser().then(async ({ data: { user } }) => {
+        if (!user || cancelled) return;
+        const { data: prof } = await sb
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (!cancelled && prof?.role) {
+          setViewerRole(prof.role as UserRole);
+        }
+      });
+    } catch {
+      // ignore client lookup failures
+    }
     fetchCandidateById(id)
       .then((c) => {
         if (!cancelled) {
@@ -82,13 +101,23 @@ export default function SharedTwinDossierPage() {
           </span>
         </div>
 
-        <Link
-          href={`/recruiter/interview/${candidate.id}`}
-          className="inline-flex items-center gap-1.5 text-xs font-medium bg-[#F4F4F5] text-[#09090B] px-3 py-1.5 rounded-md hover:bg-[#E4E4E7] transition-colors duration-150"
-        >
-          <span>Open Interview Workbench</span>
-          <ArrowRight size={13} strokeWidth={1.5} />
-        </Link>
+        {viewerRole === 'recruiter' ? (
+          <Link
+            href={`/recruiter/interview/${candidate.id}`}
+            className="inline-flex items-center gap-1.5 text-xs font-medium bg-[#F4F4F5] text-[#09090B] px-3 py-1.5 rounded-md hover:bg-[#E4E4E7] transition-colors duration-150"
+          >
+            <span>Open Interview Workbench</span>
+            <ArrowRight size={13} strokeWidth={1.5} />
+          </Link>
+        ) : (
+          <Link
+            href="/candidate/dashboard"
+            className="inline-flex items-center gap-1.5 text-xs font-medium border border-[#27272A] bg-[#18181B] text-[#FAFAFA] px-3 py-1.5 rounded-md hover:bg-[#1F1F23] transition-colors duration-150"
+          >
+            <span>Back to Candidate Portal</span>
+            <ArrowRight size={13} strokeWidth={1.5} />
+          </Link>
+        )}
       </header>
 
       <main className="flex-1 max-w-3xl w-full mx-auto px-6 py-8 space-y-4">
